@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Wise Sandbox Integration</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: #f0f2f5; padding: 40px; display: flex; flex-direction: column; align-items: center; }
+        .app-card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.1); width: 100%; max-width: 550px; }
+        h1 { color: #00b9ff; text-align: center; margin-bottom: 30px; border-bottom: 2px solid #00b9ff; padding-bottom: 10px; }
+        .step { background: #fafafa; border: 1px solid #eaeaea; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+        label { display: block; font-weight: bold; margin: 10px 0 5px; color: #555; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+        button { width: 100%; padding: 14px; background: #00b9ff; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #008ec3; }
+        button:disabled { background: #bdc3c7; cursor: not-allowed; }
+        #log { background: #1e1e1e; color: #a6e22e; padding: 20px; border-radius: 8px; font-family: 'Consolas', monospace; font-size: 12px; overflow-x: auto; max-height: 300px; margin-top: 20px; white-space: pre-wrap; width: 100%; box-sizing: border-box; border: 2px solid #333; }
+        .profile-badge { display: inline-block; background: #d4edda; color: #155724; padding: 5px 10px; border-radius: 4px; font-size: 13px; margin-top: 10px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="app-card">
+        <h1>Wise Quote Tool</h1>
+
+        <!-- Step 1 -->
+        <div class="step">
+            <strong>Step 1: Authenticate Profile</strong>
+            <p style="font-size: 13px; color: #666;">Fetch your sandbox profile ID to enable quoting.</p>
+            <button onclick="getProfile()">Fetch Profile & ID</button>
+            <div id="profileTag"></div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="step">
+            <strong>Step 2: Generate Quote</strong>
+            <label>Source Currency</label>
+            <input type="text" id="src" value="GBP">
+            <label>Target Currency</label>
+            <input type="text" id="trg" value="EUR">
+            <label>Amount</label>
+            <input type="number" id="amt" value="1000">
+            <button id="qBtn" onclick="createQuote()" disabled>Create Real-time Quote</button>
+        </div>
+
+        <label>System Output Log:</label>
+        <div id="log">Ready to process requests...</div>
+    </div>
+
+    <script>
+        const PROXY_URL = "http://localhost:3000/wise";
+        let profileId = "";
+
+        function writeLog(content) {
+            const logBox = document.getElementById('log');
+            logBox.innerText = typeof content === 'object' ? JSON.stringify(content, null, 2) : content;
+        }
+
+        async function getProfile() {
+            writeLog("Contacting /v1/profiles via Proxy...");
+            try {
+                const response = await fetch(`${PROXY_URL}/v1/profiles`);
+                const data = await response.json();
+                
+                if (data && data.length > 0) {
+                    profileId = data[0].id;
+                    document.getElementById('profileTag').innerHTML = `<div class="profile-badge">✅ Connected: Profile ${profileId}</div>`;
+                    document.getElementById('qBtn').disabled = false;
+                    writeLog(data);
+                }
+            } catch (err) {
+                writeLog("Network Error: " + err.message);
+            }
+        }
+
+        async function createQuote() {
+            writeLog("Requesting quote from Wise Sandbox...");
+            try {
+                const quotePayload = {
+                    sourceCurrency: document.getElementById('src').value.toUpperCase(),
+                    targetCurrency: document.getElementById('trg').value.toUpperCase(),
+                    sourceAmount: parseFloat(document.getElementById('amt').value)
+                };
+
+                const response = await fetch(`${PROXY_URL}/v3/profiles/${profileId}/quotes`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(quotePayload)
+                });
+
+                const result = await response.json();
+                writeLog(result);
+            } catch (err) {
+                writeLog("Quote Error: " + err.message);
+            }
+        }
+    </script>
+</body>
+</html>
